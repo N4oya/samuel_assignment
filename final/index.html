@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sand &amp; Glue</title>
+<style>
+  /* A crossed box is a place where a drawing will go. To fill one, put a PNG named after
+     its data-art value in the art/ folder (for example art/pour.png). */
+  :root { --bg:#1e1e1e; --line:#4c4c4c; --cross:#353535; --text:#cfcfcf; --dim:#7d7d7d; --on:#ffffff; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; background:var(--bg); color:var(--text);
+    font:12px/1.4 ui-monospace, Consolas, Menlo, monospace; overflow:hidden; }
+  body { display:grid; grid-template-rows:1fr auto; }
+  #bench { display:grid; grid-template-columns:130px minmax(0,1fr) 196px; min-height:0; }
+  .side { padding:12px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
+  h2 { font-size:11px; font-weight:normal; color:var(--dim); margin:0 0 6px; display:flex; justify-content:space-between; gap:6px; }
+  #stage { position:relative; display:flex; align-items:center; justify-content:center; perspective:1400px; min-width:0; }
+  canvas#c { width:min(calc(100vh - 110px), calc(100vw - 370px)); aspect-ratio:1; display:block; touch-action:none;
+    cursor:crosshair; outline:1px dashed var(--line); outline-offset:8px; will-change:transform; }
+
+  /* a crossed box = a picture that still has to be drawn */
+  .slot { border:1px solid var(--line);
+    background:
+      linear-gradient(to top right, transparent calc(50% - .5px), var(--cross) calc(50% - .5px), var(--cross) calc(50% + .5px), transparent calc(50% + .5px)),
+      linear-gradient(to bottom right, transparent calc(50% - .5px), var(--cross) calc(50% - .5px), var(--cross) calc(50% + .5px), transparent calc(50% + .5px)); }
+  .slot { position:relative; color:var(--text); font:inherit; cursor:pointer; padding:4px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
+  .slot span, .slot small { background:var(--bg); padding:0 5px; }
+  .slot small { color:var(--dim); font-size:10px; }
+  .slot:hover { border-color:#777; }
+  .slot.on { border:2px solid var(--on); }
+  .slot.on span { color:var(--on); }
+  .slot img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:var(--bg); }
+
+  #swatches { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .sw { aspect-ratio:1; border-radius:50%; background:none; }
+  .sw i { width:60%; height:60%; border-radius:50%; display:block; }
+  #addColor { aspect-ratio:1; border-radius:50%; overflow:hidden; background:none; border-style:dashed; color:var(--dim); margin:0; }
+  #addColor input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+
+  #tools { display:flex; flex-direction:column; gap:7px; }
+  #tools .slot { height:54px; }
+  label { display:grid; grid-template-columns:44px 1fr 26px; align-items:center; gap:6px; color:var(--dim); margin:3px 0; }
+  input[type=range] { width:100%; accent-color:#bdbdbd; }
+  #pad { width:92px; height:92px; border-radius:50%; border:1px dashed var(--line); position:relative; touch-action:none; cursor:grab; margin:auto; }
+  #dot { position:absolute; width:14px; height:14px; border-radius:50%; background:var(--on);
+    left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; }
+  #tiltPreset { width:100%; padding:2px; background:none; border-style:dashed; }
+  #actions { display:flex; gap:8px; padding:8px 12px 12px; justify-content:center; flex-wrap:wrap; border-top:1px solid #2c2c2c; }
+  #actions .slot { width:96px; height:42px; }
+</style>
+</head>
+<body>
+<div id="bench">
+  <div class="side">
+    <div><h2>sand</h2>
+      <div id="swatches"></div>
+    </div>
+  </div>
+
+  <div id="stage"><canvas id="c"></canvas></div>
+
+  <div class="side">
+    <div><h2>tools</h2>
+      <div id="tools">
+        <button class="slot on" data-tool="pour" data-art="pour" title="art/pour.png"><span>pour</span><small>key 1</small></button>
+        <button class="slot" data-tool="glue" data-art="glue" title="art/glue.png"><span>glue</span><small>key 2</small></button>
+        <button class="slot" data-tool="unglue" data-art="unglue" title="art/unglue.png"><span>unglue</span><small>key 3</small></button>
+        <button class="slot" data-tool="carve" data-art="carve" title="art/carve.png"><span>carve</span><small>key 4</small></button>
+      </div>
+    </div>
+    <div><h2>hand</h2>
+      <label>size <input type="range" id="radius" min="1" max="40" value="7"><span id="radiusV"></span></label>
+      <label>flow <input type="range" id="flow" min="1" max="150" value="40"><span id="flowV"></span></label>
+      <label>carve <input type="range" id="carve" min="1" max="100" step="1" value="70"><span id="carveV"></span></label>
+    </div>
+    <div><h2>tilt <span>drag, or W A S D</span></h2>
+      <div id="pad"><div id="dot"></div></div>
+      <label style="margin-top:8px">max <input type="range" id="maxTilt" min="12" max="60" step="1" value="12"><span id="maxTiltV"></span></label>
+      <button class="slot" id="tiltPreset"><small>back to preset 12°</small></button>
+    </div>
+    <div><h2>light</h2>
+      <label>angle <input type="range" id="light" min="0" max="360" value="225"><span id="lightV"></span></label>
+      <label>depth <input type="range" id="relief" min="0" max="300" value="120"><span id="reliefV"></span></label>
+    </div>
+  </div>
+</div>
+
+<div id="actions">
+  <button class="slot" id="pause" data-art="pause" title="art/pause.png"><span>pause</span><small>P</small></button>
+  <button class="slot" id="undo" data-art="undo" title="art/undo.png"><span>undo</span><small>Z</small></button>
+  <button class="slot on" id="showGlue" data-art="showglue" title="art/showglue.png"><span>show glue</span><small>G</small></button>
+  <button class="slot" id="dump" data-art="dump" title="art/dump.png"><span>dump loose</span></button>
+  <button class="slot" id="clear" data-art="clear" title="art/clear.png"><span>clear</span></button>
+  <button class="slot" id="save" data-art="save" title="art/save.png"><span>save png</span></button>
+  <button class="slot" id="saveProject" data-art="savework" title="art/savework.png"><span>save work</span></button>
+  <button class="slot" id="openProject" data-art="openwork" title="art/openwork.png"><span>open work</span></button>
+  <input type="file" id="projectFile" accept=".sand" hidden>
+</div>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------- state
+// The tray is seen from above. Every cell holds a small stack of grains:
+// h = how many grains are piled there, stack = their colors from bottom to top,
+// glue = how many of the bottom grains are glued in place.
+const N = 400, H = 64;
+const h = new Uint8Array(N * N);
+const glue = new Uint8Array(N * N);
+const stack = new Uint8Array(N * N * H);
+const active = new Uint8Array(N * N);
+
+let palette = ['#f2ede4', '#e8b923', '#e2711d', '#c1272d', '#e58fa5', '#2e8b57', '#2aa6a1', '#1f4e9c', '#b98b4a', '#1c1b1a'];
+const lut = new Uint8Array(256 * 3);            // grain byte -> rgb. byte = color index * 8 + shade
+function buildLut() {
+  palette.forEach((hex, i) => {
+    const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    for (let s = 0; s < 8; s++) {
+      const k = 0.84 + s * 0.045, o = (i * 8 + s) * 3;
+      lut[o] = Math.min(255, r * k); lut[o + 1] = Math.min(255, g * k); lut[o + 2] = Math.min(255, b * k);
+    }
+  });
+}
+buildLut();
+
+const S = { tool: 'pour', color: 1, radius: 7, flow: 40, tiltX: 0, tiltY: 0, targetX: 0, targetY: 0,
+            carve: 70, maxTilt: 2.4, paused: false, showGlue: true, light: 225, relief: 1.2 };
+const PRESET_TILT = 2.4;   // the default steepest tilt (shown as 12 degrees). S.maxTilt can go beyond it.
+let dirty = true;
+
+// ---------------------------------------------------------------- simulation
+const DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
+const DIST = [1, 1.4142, 1, 1.4142, 1, 1.4142, 1, 1.4142];
+const TILT_HOLD = 1.65;   // strongest pull the tilt can have on the sand
+const REPOSE = 1.0;   // steepest slope a loose pile can hold
+let scan = 0;
+const arrived = new Int32Array(N * N);   // the step in which a cell last received a grain
+let stepId = 0;
+
+function wake(x, y) {
+  const x0 = x > 0 ? x - 1 : 0, x1 = x < N - 1 ? x + 1 : N - 1, y0 = y > 0 ? y - 1 : 0, y1 = y < N - 1 ? y + 1 : N - 1;
+  for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) active[yy * N + xx] = 1;
+}
+
+function step() {
+  // A steeper tray does not make the sand stand taller against the wall: past TILT_HOLD the
+  // pull stays the same and the sand only runs faster (see the loop at the bottom).
+  let tx = S.tiltX, ty = S.tiltY;
+  const m = Math.hypot(tx, ty);
+  if (m > TILT_HOLD) { tx *= TILT_HOLD / m; ty *= TILT_HOLD / m; }
+  scan = (scan + 1) & 3; stepId++;
+  const xr = scan & 1, yr = scan & 2;
+  for (let yy = 0; yy < N; yy++) {
+    const y = yr ? N - 1 - yy : yy;
+    for (let xx = 0; xx < N; xx++) {
+      const x = xr ? N - 1 - xx : xx, i = y * N + x;
+      if (!active[i]) continue;
+      if (arrived[i] === stepId) continue;   // a grain that just landed here waits for the next step, so nothing crosses the tray in one go
+      const hi = h[i];
+      if (hi <= glue[i]) { active[i] = 0; continue; }
+      let best = REPOSE + Math.random() * 0.5, bk = -1;
+      const k0 = (Math.random() * 8) | 0;
+      for (let q = 0; q < 8; q++) {
+        const k = (k0 + q) & 7, nx = x + DX[k], ny = y + DY[k];
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const hn = h[ny * N + nx];
+        if (hn >= H) continue;
+        const s = (hi - hn + tx * DX[k] + ty * DY[k]) / DIST[k];
+        if (s > best) { best = s; bk = k; }
+      }
+      if (bk < 0) { active[i] = 0; continue; }
+      if (Math.random() > 0.25 + (best - REPOSE) * 0.6) continue;   // grains hesitate: this is where chance lives
+      const nx = x + DX[bk], ny = y + DY[bk], n = ny * N + nx;
+      stack[n * H + h[n]] = stack[i * H + hi - 1];
+      spread[n] = (hi === 1 && h[n] === 0) ? spread[i] : 0; spread[i] = 0;
+      h[n]++; h[i]--; arrived[n] = stepId;
+      wake(x, y); wake(nx, ny);
+      dirty = true;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- flinging
+// When the tray is tilted steeper than the preset, grains lying alone on the bare tray are
+// thrown: they travel many cells per frame. Each thrown grain keeps its own sideways lean
+// (spread), so a pile thrown from a corner opens into a fan instead of a single line.
+// Grains still inside a pile leave it at the normal speed, one after another, which is what
+// strings them out along the way.
+const spread = new Int8Array(N * N);
+const flying = new Int32Array(N * N);
+function fling(steps) {
+  const ang = Math.atan2(S.tiltY, S.tiltX);
+  let cnt = 0;
+  for (let i = 0; i < N * N; i++) if (h[i] === 1 && !glue[i]) flying[cnt++] = i;
+  for (let s = 0; s < steps; s++) {
+    for (let j = 0; j < cnt; j++) {
+      const i = flying[j];
+      if (i < 0 || Math.random() < 0.5) continue;
+      let r = spread[i];
+      if (!r) r = (((Math.random() * 200) | 0) - 100) || 1;
+      const a = ang + r * 0.0061;                                 // lean of up to 35 degrees to either side
+      const k = ((Math.floor(a * 1.2732395 + Math.random()) % 8) + 8) % 8;
+      const x = i % N, y = (i / N) | 0, nx = x + DX[k], ny = y + DY[k];
+      if (nx < 0 || ny < 0 || nx >= N || ny >= N || h[ny * N + nx]) { flying[j] = -1; continue; }   // hit a wall or other sand: land here
+      const n = ny * N + nx;
+      stack[n * H] = stack[i * H]; h[n] = 1; h[i] = 0;
+      spread[n] = r; spread[i] = 0;
+      wake(x, y); wake(nx, ny);
+      flying[j] = n;
+    }
+  }
+  if (cnt) dirty = true;
+}
+
+function addGrain(x, y) {
+  if (x < 0 || y < 0 || x >= N || y >= N) return;
+  const i = y * N + x;
+  if (h[i] >= H) return;
+  stack[i * H + h[i]] = S.color * 8 + ((Math.random() * 8) | 0);
+  h[i]++; wake(x, y); dirty = true;
+}
+
+function disc(cx, cy, r, fn) {
+  const r2 = r * r;
+  for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(N - 1, Math.ceil(cy + r)); y++)
+    for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(N - 1, Math.ceil(cx + r)); x++)
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) fn(y * N + x, x, y);
+}
+
+function applyTool(ax, ay, bx, by) {
+  const r = S.radius;
+  if (S.tool === 'pour') {
+    for (let g = 0; g < S.flow; g++) {
+      const t = Math.random(), a = Math.random() * 6.2832, d = r * Math.random();   // denser in the middle
+      addGrain(Math.round(ax + (bx - ax) * t + Math.cos(a) * d), Math.round(ay + (by - ay) * t + Math.sin(a) * d));
+    }
+    return;
+  }
+  const len = Math.hypot(bx - ax, by - ay), steps = Math.max(1, Math.ceil(len / Math.max(1, r * 0.5)));
+  for (let s = 0; s <= steps; s++) {
+    const cx = ax + (bx - ax) * s / steps, cy = ay + (by - ay) * s / steps;
+    if (S.tool === 'glue') disc(cx, cy, r, i => { if (h[i]) glue[i] = h[i]; });
+    else if (S.tool === 'unglue') disc(cx, cy, r, (i, x, y) => { if (glue[i]) { glue[i] = 0; wake(x, y); } });
+    else if (S.tool === 'carve') {
+      // carve strength: 70 takes about one grain from every third cell per pass; 100 about twice as much; low values barely graze
+      const take = 0.35 * (S.carve / 70) * (S.carve / 70);
+      disc(cx, cy, r, (i, x, y) => {
+        let n = Math.floor(take) + (Math.random() < take % 1 ? 1 : 0);
+        n = Math.min(n, h[i] - glue[i]);
+        if (n > 0) { h[i] -= n; wake(x, y); }
+      });
+    }
+  }
+  dirty = true;
+}
+
+// ---------------------------------------------------------------- undo
+const history = [];
+function snapshot() {
+  history.push({ h: h.slice(), glue: glue.slice(), stack: stack.slice() });
+  if (history.length > 5) history.shift();
+}
+function undo() {
+  const s = history.pop(); if (!s) return;
+  h.set(s.h); glue.set(s.glue); stack.set(s.stack); active.fill(1); dirty = true;
+}
+
+// ---------------------------------------------------------------- keeping the work
+// A work is stored as: how high each cell is, how much of it is glued, the colors in use,
+// and every grain in order. It is saved to a .sand file on request, and also kept in the
+// browser every few seconds so that a refresh brings the picture back.
+function packWork() {
+  let total = 0;
+  for (let i = 0; i < N * N; i++) total += h[i];
+  const grains = new Uint8Array(total);
+  for (let i = 0, o = 0; i < N * N; i++) for (let k = 0; k < h[i]; k++) grains[o++] = stack[i * H + k];
+  return { N, palette: palette.slice(), h: h.slice(), glue: glue.slice(), grains };
+}
+function unpackWork(w) {
+  if (!w || w.N !== N || w.h.length !== N * N) return false;
+  palette = w.palette.slice(); buildLut(); renderSwatches();
+  for (let i = 0, o = 0; i < N * N; i++) {
+    const hi = w.h[i], keep = Math.min(hi, H);
+    for (let k = 0; k < hi; k++, o++) if (k < H) stack[i * H + k] = w.grains[o];
+    h[i] = keep; glue[i] = Math.min(w.glue[i], keep);
+  }
+  active.fill(1); dirty = true;
+  return true;
+}
+function workToFile() {
+  const w = packWork();
+  const head = new TextEncoder().encode(JSON.stringify({ N: w.N, palette: w.palette, grains: w.grains.length }));
+  return new Blob([new Uint32Array([head.length]), head, w.h, w.glue, w.grains]);
+}
+async function fileToWork(file) {
+  const buf = await file.arrayBuffer();
+  const n = new Uint32Array(buf.slice(0, 4))[0];
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  const cells = head.N * head.N; let o = 4 + n;
+  const part = len => { const a = new Uint8Array(buf.slice(o, o + len)); o += len; return a; };
+  return { N: head.N, palette: head.palette, h: part(cells), glue: part(cells), grains: part(head.grains) };
+}
+const shelf = new Promise(done => {
+  try {
+    const r = indexedDB.open('sand-glue', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('work');
+    r.onsuccess = () => done(r.result); r.onerror = () => done(null);
+  } catch (e) { done(null); }
+});
+let changes = 0, kept = 0;
+async function keepWork() {
+  const db = await shelf; if (!db || kept === changes) return;
+  kept = changes;
+  db.transaction('work', 'readwrite').objectStore('work').put(packWork(), 'last');
+}
+async function bringBackWork() {
+  const db = await shelf; if (!db) return;
+  const r = db.transaction('work').objectStore('work').get('last');
+  r.onsuccess = () => { if (r.result) unpackWork(r.result); };
+}
+
+// ---------------------------------------------------------------- drawing (WebGL)
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false });
+const VS = `attribute vec2 a; varying vec2 vUv;
+void main(){ vUv = vec2(a.x*.5+.5, .5-a.y*.5); gl_Position = vec4(a,0.,1.); }`;
+const FS = `precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTex, uGlue;
+uniform float uN, uRelief, uShowGlue, uHmax;
+uniform vec2 uLdir;
+uniform vec3 uBg;
+float hs(vec2 c){ return texture2D(uTex, (c+.5)/uN).a * 255./3.; }
+float hAt(vec2 p){
+  vec2 q = p-.5, b = floor(q), f = q-b; f = f*f*(3.-2.*f);
+  return mix(mix(hs(b), hs(b+vec2(1.,0.)), f.x), mix(hs(b+vec2(0.,1.)), hs(b+vec2(1.,1.)), f.x), f.y);
+}
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+void main(){
+  vec2 p = vUv * uN;
+  vec4 t = texture2D(uTex, vUv);
+  float s = uRelief * .5;                       // how tall one grain is, in cells
+  float h0 = hAt(p);
+  float dx = hAt(p+vec2(1.,0.)) - hAt(p-vec2(1.,0.));
+  float dy = hAt(p+vec2(0.,1.)) - hAt(p-vec2(0.,1.));
+  vec3 n = normalize(vec3(-dx*s, -dy*s, 1.));
+  vec3 L = normalize(vec3(uLdir, .75));
+  float diff = dot(n, L) / L.z;
+  float sh = 0.;                                // shadow cast by taller sand toward the light
+  for (int i = 1; i <= 12; i++) {
+    float d = float(i) * 1.5;
+    float occ = hAt(p + uLdir*d)*s - (h0*s + d*.75);
+    sh = max(sh, smoothstep(0., 1.5, occ));
+  }
+  float light = (.45 + .55*clamp(diff, 0., 1.9)) * (1. - .5*sh);
+  float grain = hash(floor(gl_FragCoord.xy));
+  vec3 col;
+  if (t.a > 0.) col = t.rgb * (.92 + .16*grain) * (.94 + .12*h0/uHmax);
+  else col = uBg * (.96 + .08*grain);
+  col *= light;
+  float g = texture2D(uGlue, vUv).r;
+  if (uShowGlue > .5 && g > .4) {
+    float stripe = step(.5, fract((gl_FragCoord.x + gl_FragCoord.y) / 7.));
+    col = mix(col, vec3(.72,.9,1.), .12 + .16*stripe);
+  }
+  gl_FragColor = vec4(col, 1.);
+}`;
+function shader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const aLoc = gl.getAttribLocation(prog, 'a');
+gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+function makeTex(unit) {
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+  for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+  return t;
+}
+makeTex(0); makeTex(1);
+gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+gl.uniform1i(U('uTex'), 0); gl.uniform1i(U('uGlue'), 1);
+gl.uniform1f(U('uN'), N); gl.uniform1f(U('uHmax'), H);
+gl.uniform3f(U('uBg'), 0.12, 0.12, 0.12);
+const texData = new Uint8Array(N * N * 4), glueData = new Uint8Array(N * N);
+
+function resize() {
+  const px = Math.min(1600, Math.round(canvas.clientWidth * (window.devicePixelRatio || 1)));
+  if (canvas.width !== px) { canvas.width = canvas.height = px; dirty = true; }
+}
+function draw(withGlue) {
+  changes++;
+  for (let i = 0, o = 0; i < N * N; i++, o += 4) {
+    const hi = h[i];
+    if (hi) {
+      const c = stack[i * H + hi - 1] * 3;
+      texData[o] = lut[c]; texData[o + 1] = lut[c + 1]; texData[o + 2] = lut[c + 2]; texData[o + 3] = hi * 3;
+      glueData[i] = glue[i] >= hi ? 255 : 0;
+    } else { texData[o + 3] = 0; glueData[i] = 0; }
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, texData);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, N, N, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, glueData);
+  const a = S.light * Math.PI / 180;
+  gl.uniform2f(U('uLdir'), Math.cos(a), Math.sin(a));
+  gl.uniform1f(U('uRelief'), S.relief);
+  gl.uniform1f(U('uShowGlue'), withGlue ? 1 : 0);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+// ---------------------------------------------------------------- input
+let pointer = null;   // {x, y, px, py} in cells while the hand is down
+const toCell = e => ({ x: e.offsetX / canvas.clientWidth * N, y: e.offsetY / canvas.clientHeight * N });
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId); snapshot();
+  const c = toCell(e); pointer = { x: c.x, y: c.y, px: c.x, py: c.y };
+});
+canvas.addEventListener('pointermove', e => { if (pointer) { const c = toCell(e); pointer.x = c.x; pointer.y = c.y; } });
+const lift = () => { pointer = null; };
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+
+const pad = document.getElementById('pad'), dot = document.getElementById('dot');
+let padDown = false;
+function padMove(e) {
+  const r = pad.getBoundingClientRect();
+  let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+  const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+  S.targetX = x * S.maxTilt; S.targetY = y * S.maxTilt;
+}
+pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); padDown = true; snapshot(); padMove(e); });
+pad.addEventListener('pointermove', e => { if (padDown) padMove(e); });
+const padUp = () => { padDown = false; S.targetX = S.targetY = 0; };
+pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
+
+const keys = new Set();
+const TILT_KEYS = { w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0], arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] };
+function keyTilt() {
+  let x = 0, y = 0;
+  for (const k of keys) { x += TILT_KEYS[k][0]; y += TILT_KEYS[k][1]; }
+  const l = Math.hypot(x, y) || 1;
+  S.targetX = x / l * S.maxTilt * 0.8; S.targetY = y / l * S.maxTilt * 0.8;
+}
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'z') { undo(); return; }
+  if (e.repeat) return;
+  if (TILT_KEYS[k]) { if (!keys.size) snapshot(); keys.add(k); keyTilt(); e.preventDefault(); }
+  else if (k === 'p' || k === ' ') { togglePause(); e.preventDefault(); }
+  else if (k === 'g') toggleGlue();
+  else if ('1234'.includes(k)) setTool(['pour', 'glue', 'unglue', 'carve'][+k - 1]);
+});
+addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (keys.delete(k)) keyTilt(); });
+
+// ---------------------------------------------------------------- panel
+const $ = id => document.getElementById(id);
+function setTool(t) { S.tool = t; document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); }
+document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+function renderSwatches() {
+  const box = $('swatches'); box.innerHTML = '';
+  palette.forEach((hex, i) => {
+    const b = document.createElement('button'); b.className = 'slot sw' + (i === S.color ? ' on' : '');
+    b.innerHTML = `<i style="background:${hex}"></i>`;
+    b.onclick = () => { S.color = i; setTool('pour'); renderSwatches(); };
+    box.appendChild(b);
+  });
+  const add = document.createElement('label'); add.className = 'slot'; add.id = 'addColor'; add.title = 'add a color';
+  add.innerHTML = '+<input type="color" value="#7d5ba6">';
+  add.querySelector('input').onchange = e => {
+    if (palette.length >= 32) return;
+    palette.push(e.target.value); buildLut(); S.color = palette.length - 1; setTool('pour'); renderSwatches();
+  };
+  box.appendChild(add);
+}
+renderSwatches();
+// a slot shows your drawing as soon as a file with its name exists in art/
+document.querySelectorAll('.slot[data-art]').forEach(slot => {
+  const img = new Image(); img.onload = () => slot.appendChild(img); img.src = 'art/' + slot.dataset.art + '.png';
+});
+function slider(id, key, scale, unit = '') {
+  const el = $(id), out = $(id + 'V');
+  const f = () => { S[key] = el.value * scale; out.textContent = el.value + unit; dirty = true; };
+  el.oninput = f; f();
+}
+slider('radius', 'radius', 1); slider('flow', 'flow', 1); slider('light', 'light', 1); slider('relief', 'relief', 0.01);
+slider('maxTilt', 'maxTilt', 0.2, '°'); slider('carve', 'carve', 1);   // 5 degrees = 1 unit of tilt
+$('tiltPreset').onclick = () => { $('maxTilt').value = 12; $('maxTilt').oninput(); };
+function togglePause() { S.paused = !S.paused; $('pause').classList.toggle('on', S.paused); }
+function toggleGlue() { S.showGlue = !S.showGlue; $('showGlue').classList.toggle('on', S.showGlue); dirty = true; }
+$('pause').onclick = togglePause; $('showGlue').onclick = toggleGlue; $('undo').onclick = undo;
+$('dump').onclick = () => { snapshot(); for (let i = 0; i < N * N; i++) if (h[i] > glue[i]) h[i] = glue[i]; active.fill(1); dirty = true; };
+$('clear').onclick = () => { snapshot(); h.fill(0); glue.fill(0); dirty = true; };
+$('saveProject').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(workToFile()); a.download = 'my-work.sand'; a.click();
+};
+$('openProject').onclick = () => $('projectFile').click();
+$('projectFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  snapshot();
+  if (!unpackWork(await fileToWork(f))) alert('This file does not fit this tray.');
+  e.target.value = '';
+};
+setInterval(() => { if (!pointer && !S.tiltX && !S.tiltY) keepWork(); }, 3000);
+addEventListener('pagehide', keepWork);
+bringBackWork();
+$('save').onclick = () => {
+  draw(false);                                     // the saved picture never shows the glue marks
+  canvas.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'sand-and-glue.png'; a.click(); dirty = true; });
+};
+
+// ---------------------------------------------------------------- loop
+function frame() {
+  resize();
+  tick();
+  if (dirty) { draw(S.showGlue); dirty = false; }
+  requestAnimationFrame(frame);
+}
+function tick() {
+  // the tray eases toward where the hand holds it, and back to flat when let go
+  const ox = S.tiltX, oy = S.tiltY;
+  S.tiltX += (S.targetX - S.tiltX) * 0.15; S.tiltY += (S.targetY - S.tiltY) * 0.15;
+  if (Math.abs(S.tiltX) < 0.01 && !S.targetX) S.tiltX = 0;
+  if (Math.abs(S.tiltY) < 0.01 && !S.targetY) S.tiltY = 0;
+  if (ox !== S.tiltX || oy !== S.tiltY) {
+    active.fill(1);
+    canvas.style.transform = `rotateX(${-S.tiltY * 5}deg) rotateY(${S.tiltX * 5}deg)`;
+    dot.style.left = 50 + S.tiltX / S.maxTilt * 50 + '%'; dot.style.top = 50 + S.tiltY / S.maxTilt * 50 + '%';
+  }
+  if (pointer) { applyTool(pointer.px, pointer.py, pointer.x, pointer.y); pointer.px = pointer.x; pointer.py = pointer.y; }
+  if (!S.paused) {
+    // steeper than TILT_HOLD = more steps per frame = faster sand. Up to the preset this is 3 to 9 steps.
+    const over = Math.max(0, (Math.hypot(S.tiltX, S.tiltY) - TILT_HOLD) / (PRESET_TILT - TILT_HOLD));
+    const steps = 3 + Math.round(over * 6);
+    for (let n = Math.min(9, steps); n > 0; n--) step();
+    if (steps > 9) fling(Math.min(60, steps - 9));
+  }
+}
+window.sand = { packWork, unpackWork, workToFile, fileToWork, S, h, glue, stack, N, H, step, fling, tick, addGrain, applyTool, draw, snapshot, undo };   // for testing in the console
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
