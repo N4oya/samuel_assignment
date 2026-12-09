@@ -90,7 +90,7 @@
   .act { position:relative; }
   .act img { width:100%; height:auto; }
   .act:hover { transform:translateY(-2px); }
-  #pause { width:30px; } #undo { width:52px; transform:rotate(-3deg); } #dump { width:54px; margin-left:14px; }
+  #undo { width:52px; transform:rotate(-3deg); } #dump { width:54px; margin-left:14px; }
   #clear { width:64px; transform:rotate(2deg); } #save { width:42px; margin-left:14px; }
   .words { font-size:14px; margin-bottom:5px; padding-bottom:1px; border-bottom:1px solid transparent; }
   .words:hover, .words.on { border-bottom-color:var(--ink); }
@@ -139,7 +139,6 @@
 </div>
 
 <div id="actions">
-  <button class="act" id="pause" data-name="pause"><img class="lift" src="art/pause.png" alt="pause"></button>
   <button class="act" id="undo" data-name="undo"><img src="art/undo.png" alt="undo"></button>
   <button class="act" id="dump" data-name="tip away loose sand"><img src="art/dump.png" alt="tip away loose sand"></button>
   <button class="act" id="clear" data-name="clear the tray"><img src="art/clear.png" alt="clear"></button>
@@ -200,7 +199,7 @@ function buildLut() {
 buildLut();
 
 const S = { tool: 'pour', color: 1, radius: 7, flow: 40, tiltX: 0, tiltY: 0, targetX: 0, targetY: 0,
-            carve: 70, paused: false, showGlue: false, light: 225, relief: 1.2,
+            carve: 70, showGlue: false, light: 225, relief: 1.2,
             shape: 'square', size: 'medium', bg: '#1f1f1f' };
 const PRESET_TILT = 2.4;   // the gentle range of the tilt handle (12 degrees); past it the sand is thrown
 let dirty = true;
@@ -686,7 +685,6 @@ addEventListener('keydown', e => {
   if (k === 'escape') { showSlip(false); return; }
   if (e.repeat) return;
   if (TILT_KEYS[k]) { if (!keys.size) snapshot(); keys.add(k); keyTilt(); e.preventDefault(); }
-  else if (k === 'p' || k === ' ') { togglePause(); e.preventDefault(); }
   else if (k === 'g') { S.showGlue = !S.showGlue; dirty = true; }
   else if ('1234'.includes(k)) setTool(['pour', 'glue', 'unglue', 'carve'][+k - 1]);
 });
@@ -826,10 +824,7 @@ addEventListener('pointerdown', unname);
 document.documentElement.addEventListener('pointerleave', unname);
 
 // ---------------------------------------------------------------- the row at the bottom
-// Pause holds every grain where it is. Sand poured while paused stays exactly as it fell, however steep;
-// sand caught half way down a tilted tray stays there. Glue it and it keeps that shape after pause is lifted.
-function togglePause() { S.paused = !S.paused; $('pause').classList.toggle('on', S.paused); }
-$('pause').onclick = togglePause; $('undo').onclick = undo;
+$('undo').onclick = undo;
 $('dump').onclick = () => { snapshot(); for (let i = 0; i < NX * NY; i++) if (h[i] > glue[i]) h[i] = glue[i]; active.fill(1); dirty = true; };
 $('clear').onclick = () => { snapshot(); h.fill(0); glue.fill(0); dirty = true; };
 $('saveProject').onclick = () => giveFile(workToFile(), 'my-work.sand', 'Sand & Glue work', '.sand', 'application/octet-stream');
@@ -869,13 +864,11 @@ function tick() {
     dot.style.left = 50 + S.tiltX * l * 50 + '%'; dot.style.top = 50 + S.tiltY * l * 50 + '%';
   }
   if (pointer) { applyTool(pointer.px, pointer.py, pointer.x, pointer.y); pointer.px = pointer.x; pointer.py = pointer.y; }
-  if (!S.paused) {
-    // steeper than TILT_HOLD = more steps per frame = faster sand. Up to the gentle range this is 3 to 9 steps.
-    const over = Math.max(0, (Math.hypot(S.tiltX, S.tiltY) - TILT_HOLD) / (PRESET_TILT - TILT_HOLD));
-    const steps = 3 + Math.round(over * 6);
-    for (let n = Math.min(9, steps); n > 0; n--) step();
-    if (steps > 9) fling(Math.min(60, steps - 9));
-  }
+  // steeper than TILT_HOLD = more steps per frame = faster sand. Up to the gentle range this is 3 to 9 steps.
+  const over = Math.max(0, (Math.hypot(S.tiltX, S.tiltY) - TILT_HOLD) / (PRESET_TILT - TILT_HOLD));
+  const steps = 3 + Math.round(over * 6);
+  for (let n = Math.min(9, steps); n > 0; n--) step();
+  if (steps > 9) fling(Math.min(60, steps - 9));
 }
 // for testing in the console
 window.sand = { S, H, step, fling, tick, addGrain, applyTool, draw, snapshot, undo, changeTray, packWork, unpackWork, workToFile, fileToWork,
