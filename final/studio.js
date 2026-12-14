@@ -604,21 +604,34 @@ const lift = e => { if(!pointer || (e && pointer.id!==e.pointerId))return;
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 
 // ---------------------------------------------------------------- tilt
-// The handle inside the ring tilts the tray gently (up to the 12 degrees it always had).
-// Pulled out past the ring, the tray tips much further and loose sand is thrown.
-const PAD_REACH = 1.7;                       // how far past the ring the handle can go (ring = 1)
-const MAX_TILT = 12;                         // 60 degrees
-const padToTilt = l => l <= 1 ? l * PRESET_TILT : PRESET_TILT + (l - 1) / (PAD_REACH - 1) * (MAX_TILT - PRESET_TILT);
-const tiltToPad = m => m <= PRESET_TILT ? m / PRESET_TILT : 1 + (m - PRESET_TILT) / (MAX_TILT - PRESET_TILT) * (PAD_REACH - 1);
+// The ring covers the gentle range. The outer part of a drag uses any remaining angle.
+const PAD_REACH = 1.7, DEGREES = 5;
 const pad = $('pad'), dot = $('dot');
-let padDown = false;
+const limitInput = $('maxTilt'), tiltKey = 'sand-glue.maxTilt';
+let maxTilt, gentleTilt, padDown = false, padX = 0, padY = 0;
+function padToTilt(distance) {
+  const extra = Math.max(0, Math.min(1, (distance - 1) / (PAD_REACH - 1)));
+  return Math.min(1, distance) * gentleTilt + extra * (maxTilt - gentleTilt);
+}
+function tiltToPad(m) {
+  if (!maxTilt) return 0;
+  if (maxTilt === gentleTilt || m <= gentleTilt) return Math.min(1, m / gentleTilt);
+  return 1 + (m - gentleTilt) / (maxTilt - gentleTilt) * (PAD_REACH - 1);
+}
+function padTilt() {
+  const l = Math.hypot(padX, padY), scale = l ? padToTilt(l) / l : 0;
+  S.targetX = padX * scale; S.targetY = padY * scale;
+}
 function padMove(e) {
   const r = pad.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
-  const l = Math.hypot(x, y) || 1, m = padToTilt(Math.min(PAD_REACH, l));
-  S.targetX = x / l * m; S.targetY = y / l * m;
+  padX = (e.clientX - r.left) / r.width * 2 - 1;
+  padY = (e.clientY - r.top) / r.height * 2 - 1;
+  padTilt();
 }
-pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); padDown = true; snapshot(); padMove(e); });
+pad.addEventListener('pointerdown', e => {
+  if (!maxTilt || padDown || e.button !== 0) return;
+  pad.setPointerCapture(e.pointerId); padDown = true; snapshot(); padMove(e);
+});
 pad.addEventListener('pointermove', e => { if (padDown) padMove(e); });
 const padUp = () => { padDown = false; S.targetX = S.targetY = 0; };
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
@@ -629,16 +642,53 @@ let hard = false;                            // Shift held: tilt hard enough to 
 function keyTilt() {
   let x = 0, y = 0;
   for (const k of keys) { x += TILT_KEYS[k][0]; y += TILT_KEYS[k][1]; }
-  const l = Math.hypot(x, y) || 1, m = hard ? 7 : PRESET_TILT * 0.8;
+  const l = Math.hypot(x, y) || 1, m = hard ? maxTilt : gentleTilt * 0.8;
   S.targetX = x / l * m; S.targetY = y / l * m;
 }
+function showTilt() {
+  const m = Math.hypot(S.tiltX, S.tiltY);
+  tray.style.transform = m ? 'rotate3d(' + (-S.tiltY) + ',' + S.tiltX + ',0,' + (m * DEGREES) + 'deg)' : '';
+  const scale = m ? tiltToPad(m) * 50 / m : 0;
+  dot.style.left = 50 + S.tiltX * scale + '%';
+  dot.style.top = 50 + S.tiltY * scale + '%';
+}
+function updateLimit() {
+  const degrees = limitInput.valueAsNumber;
+  maxTilt = degrees / DEGREES;
+  gentleTilt = Math.min(PRESET_TILT, maxTilt);
+  $('maxTiltV').textContent = degrees + '°';
+  limitInput.style.setProperty('--fill', degrees / 60 * 100 + '%');
+  limitInput.setAttribute('aria-valuetext', degrees + ' degrees');
+  pad.setAttribute('aria-disabled', String(!degrees));
+  pad.dataset.name = !degrees ? 'tray locked · increase Max tilt to move' :
+    degrees <= 12 ? 'gentle tilt · W A S D · increase Max tilt above 12° to throw' :
+    'tilt the tray · W A S D · pull past the ring, or hold Shift, to throw';
+  if (padDown) padTilt(); else keyTilt();
+  const m = Math.hypot(S.tiltX, S.tiltY);
+  if (m > maxTilt) {
+    S.tiltX *= maxTilt / m; S.tiltY *= maxTilt / m;
+    active.fill(1); dirty = true;
+  }
+  showTilt();
+}
+try {
+  const saved = localStorage.getItem(tiltKey);
+  if (saved !== null && /^(?:[0-9]|[1-5][0-9]|60)$/.test(saved)) limitInput.value = saved;
+} catch {}
+updateLimit();
+limitInput.addEventListener('input', () => {
+  updateLimit();
+  try { localStorage.setItem(tiltKey, limitInput.value); } catch {}
+});
+limitInput.addEventListener('pointerup', () => limitInput.blur());
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  if (e.target === limitInput && k.startsWith('arrow')) return;
   if (k === 'z') { undo(); return; }
   if (k === 'shift') { hard = true; if (keys.size) keyTilt(); return; }
   if (k === 'escape') { showSlip(false); return; }
   if (e.repeat) return;
-  if (TILT_KEYS[k]) { if (!keys.size) snapshot(); keys.add(k); keyTilt(); e.preventDefault(); }
+  if (TILT_KEYS[k]) { if (maxTilt && !keys.size) snapshot(); keys.add(k); keyTilt(); e.preventDefault(); }
   else if (k === 'g') { S.showGlue = !S.showGlue; dirty = true; }
   else if ('1234'.includes(k)) setTool(['pour', 'glue', 'unglue', 'carve'][+k - 1]);
 });
@@ -1015,9 +1065,7 @@ function tick() {
   stirred = ox !== S.tiltX || oy !== S.tiltY;
   if (stirred) {
     active.fill(1);
-    tray.style.transform = `rotateX(${-S.tiltY * 5}deg) rotateY(${S.tiltX * 5}deg)`;
-    const m = Math.hypot(S.tiltX, S.tiltY), l = m ? tiltToPad(m) / m : 0;
-    dot.style.left = 50 + S.tiltX * l * 50 + '%'; dot.style.top = 50 + S.tiltY * l * 50 + '%';
+    showTilt();
   }
   if(pointer)applySamples(performance.now());
   // steeper than TILT_HOLD = more steps per frame = faster sand. Up to the gentle range this is 3 to 9 steps.

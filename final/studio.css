@@ -63,11 +63,22 @@
   .knob.turning + .read { opacity:1; transition:none; }
 
   /* tilt: inside the ring is a gentle tilt; pull the handle out past the ring to throw the sand */
-  #pad { width:112px; height:112px; border-radius:50%; border:1px solid var(--line2); position:relative; touch-action:none; cursor:grab; color:var(--dim); }
+  #pad { width:112px; height:112px; flex:none; border-radius:50%; border:1px solid var(--line2); position:relative; touch-action:none; cursor:grab; color:var(--dim); }
+  #pad[aria-disabled=true] {opacity:.42;cursor:default}
+  #pad:active:not([aria-disabled=true]) {cursor:grabbing}
   #pad svg { position:absolute; inset:0; }
   #dot { position:absolute; width:15px; height:15px; border-radius:50%; background:var(--bg); border:1.5px solid var(--fg);
     left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; }
 
+  #tiltLimit {margin-top:22px;width:120px;color:var(--soft);position:relative}
+  #tiltLimit div {display:flex;justify-content:space-between;align-items:baseline;padding:0 2px}
+  #maxTiltV {color:var(--fg);font-size:13px;font-variant-numeric:tabular-nums}
+  #maxTilt {display:block;appearance:none;-webkit-appearance:none;width:100%;height:28px;margin:0;cursor:ew-resize;touch-action:none;
+    background:linear-gradient(to right,var(--fg) var(--fill),var(--line2) var(--fill)) center/100% 2px no-repeat}
+  #maxTilt::-webkit-slider-thumb {appearance:none;-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--fg);box-shadow:0 0 0 2px var(--bg)}
+  #maxTilt::-moz-range-thumb {border:0;width:12px;height:12px;border-radius:50%;background:var(--fg);box-shadow:0 0 0 2px var(--bg)}
+  #maxTilt:focus-visible {outline:1px solid var(--soft);outline-offset:3px;border-radius:3px}
+  #tiltHint {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   /* the name of a thing, shown after the pointer has rested on it for a moment */
   #name { position:fixed; left:0; top:0; z-index:9; pointer-events:none; padding:2px 8px 3px; background:#000; color:var(--fg);
     border:1px solid var(--line2); border-radius:2px; font-size:11px; white-space:nowrap; opacity:0; transition:opacity .15s; }
@@ -121,7 +132,7 @@
 @media (min-width:851px){
   #studio #library {padding:clamp(30px,5vh,64px) 0 32px}
   #studio #library h2 {margin:clamp(21px,3.7vh,44px) 0 14px}
-  #studio #examples {grid-template-columns:1fr 1fr 1fr .66666667fr 1fr;align-items:start;gap:clamp(12px,1.45vw,22px)}
+  #studio #examples {grid-template-columns:1fr 1fr 1fr .66666667fr 1fr 1fr;align-items:start;gap:clamp(12px,1.3vw,20px)}
   #studio #examples button:nth-child(4) img {aspect-ratio:2/3}
 }
 #studio .work:hover img,#studio .work:focus-visible img {outline-color:#ededed}
