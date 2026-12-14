@@ -111,8 +111,7 @@
 #toFiles svg,#studio button svg {width:18px;height:18px}
 #studio {position:fixed;inset:0;overflow:auto;background:#0c0c0d;z-index:20;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#f3f3f3;color-scheme:dark;scrollbar-color:#444 transparent}
 #studio header {height:68px;border-bottom:1px solid #29292b;display:flex;align-items:center;justify-content:space-between;padding:0 3.5vw}
-#studio .sig {font-size:17px;font-weight:600;letter-spacing:-.45px;display:flex;gap:11px;align-items:center}
-#studio .sig svg {width:26px;height:26px;stroke:none;fill:currentColor}
+#studio .sig {font-size:17px;font-weight:600;letter-spacing:-.45px}
 #studio main,#fileMessage {width:min(1120px,85vw);margin:auto}
 #studio main {padding:clamp(40px,8vh,96px) 0 50px}
 #studio h1 {margin:0;font-size:clamp(36px,3.8vw,56px);letter-spacing:-.055em;font-weight:500;line-height:1.1}
