@@ -1,0 +1,159 @@
+
+  /* Workspace. Black ground, white geometric icons, thin neutral lines. The only colour on screen is the sand.
+     The arrangement is fixed: sand colours in two columns on the left, the tray and its lamp in the middle,
+     the four tools, the two knobs and the tilt control in one column on the right, the actions along the bottom. */
+  :root { --bg:#0b0b0b; --fg:#f1f1f1; --soft:#cfcfcf; --dim:#858585; --line:#333; --line2:#5c5c5c; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; background:var(--bg); color:var(--fg); user-select:none; -webkit-user-select:none;
+    font:12px/1.4 "Segoe UI", system-ui, sans-serif; overflow:hidden; }
+  body { display:grid; grid-template-rows:1fr auto; }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+  img, svg { display:block; user-select:none; -webkit-user-drag:none; pointer-events:none; }
+  svg { fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+  #bench { display:grid; grid-template-columns:150px minmax(0,1fr) 210px; min-height:0; }
+  .side { padding:20px 14px 6px; display:flex; flex-direction:column; align-items:center; gap:26px; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; }
+
+  /* sand colours: two columns of discs. The ring is what shows which one is in use, so black sand reads on black too. */
+  #swatches { display:grid; grid-template-columns:36px 36px; gap:14px 18px; }
+  .sw { position:relative; width:36px; height:36px; border-radius:50%; border:1px solid var(--line2); display:block; }
+  .sw i { position:absolute; inset:4px; border-radius:50%; }
+  .sw:hover { border-color:#a8a8a8; }
+  .sw.on { border:2px solid var(--fg); }
+  .sw.on i { inset:3px; }
+  #addColor { cursor:pointer; border-style:dashed; color:var(--dim); }
+  #addColor:hover { color:var(--fg); }
+  #addColor svg { position:absolute; inset:0; margin:auto; }
+  #addColor input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+
+  /* tray: its size on the table is worked out in fitTray(). One thin line marks its edge on any tray colour. */
+  #stage { position:relative; display:flex; align-items:center; justify-content:center; perspective:1400px; min-width:0; min-height:0; }
+  #tray { position:relative; will-change:transform; }
+  canvas#c { width:100%; display:block; touch-action:none; cursor:none; outline:1px solid var(--line2); }
+
+  /* the light: drag it around the tray. Where it stands is where the light comes from;
+     the farther from the tray, the lower the light and the longer the shadows. */
+  #lamp { position:absolute; width:28px; height:28px; margin:-14px 0 0 -14px; touch-action:none; cursor:grab; color:var(--soft); }
+  #lamp:hover { color:#fff; }
+
+  /* tools: one column of square tiles, as in a drawing program's toolbar. The tool in use is a white tile with a dark icon. */
+  #tools { display:flex; flex-direction:column; gap:4px; }
+  .tool { position:relative; width:46px; height:46px; display:grid; place-items:center; border:1px solid transparent; border-radius:3px; }
+  .tool img { width:30px; height:30px; }
+  .tool:hover { border-color:var(--line2); }
+  .tool.on { background:var(--fg); border-color:var(--fg); }
+  .tool.on img { filter:invert(1); }                     /* the icon files are near-white; turned over they are near-black */
+  .tool kbd { position:absolute; right:3px; bottom:1px; font:9px ui-monospace, Consolas, monospace; color:var(--dim); }
+  .tool.on kbd { color:#5a5a5a; }
+
+  /* the tool in the hand, and the size of its mark. A dark edge around the white icon keeps it readable on pale sand;
+     the ring takes the opposite of whatever is under it. */
+  #hand { position:fixed; left:0; top:0; z-index:5; pointer-events:none; display:none; }
+  #hand img { width:32px; height:32px; transition:transform .08s; filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 0 2px rgba(0,0,0,.7)); }
+  #ring { position:fixed; left:0; top:0; z-index:4; pointer-events:none; display:none; border:1px dashed rgba(255,255,255,.7); border-radius:50%; mix-blend-mode:difference; }
+  body.holding #hand, body.holding #ring { display:block; }
+
+  /* knobs: the number only shows while a knob is being turned */
+  #knobs { display:flex; gap:20px; align-items:flex-start; }
+  .knob { position:relative; width:56px; touch-action:none; cursor:ns-resize; color:var(--soft); }
+  .knob:hover { color:#fff; }
+  .knob .dial { transform-box:view-box; transform-origin:28px 30px; }
+  .knob .dots { fill:currentColor; stroke:none; }
+  .knob.off { opacity:.3; }
+  .read { display:block; text-align:center; color:var(--dim); font:10px ui-monospace, Consolas, monospace; height:12px; opacity:0; transition:opacity .5s .6s; }
+  .knob.turning + .read { opacity:1; transition:none; }
+
+  /* tilt: inside the ring is a gentle tilt; pull the handle out past the ring to throw the sand */
+  #pad { width:112px; height:112px; border-radius:50%; border:1px solid var(--line2); position:relative; touch-action:none; cursor:grab; color:var(--dim); }
+  #pad svg { position:absolute; inset:0; }
+  #dot { position:absolute; width:15px; height:15px; border-radius:50%; background:var(--bg); border:1.5px solid var(--fg);
+    left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; }
+
+  /* the name of a thing, shown after the pointer has rested on it for a moment */
+  #name { position:fixed; left:0; top:0; z-index:9; pointer-events:none; padding:2px 8px 3px; background:#000; color:var(--fg);
+    border:1px solid var(--line2); border-radius:2px; font-size:11px; white-space:nowrap; opacity:0; transition:opacity .15s; }
+  #name.show { opacity:1; }
+
+  /* bottom row */
+  #actions { position:relative; display:flex; gap:26px; padding:6px 16px 18px; justify-content:center; align-items:center; }
+  .act { width:34px; height:34px; display:grid; place-items:center; color:var(--soft); border:1px solid transparent; border-radius:3px; }
+  .act:hover { color:#fff; border-color:var(--line2); }
+  .act:active { background:#1c1c1c; }
+  .act .dots { fill:currentColor; stroke:none; }
+  .words { font-size:12px; letter-spacing:.04em; color:var(--soft); padding:2px 0 3px; border-bottom:1px solid transparent; }
+  .words:hover, .words.on { color:#fff; border-bottom-color:var(--fg); }
+  #openProject { margin-left:14px; }
+
+  /* the slip where the tray itself is chosen: its shape, its size, its colour */
+  #slip { position:absolute; bottom:52px; z-index:8; display:none; flex-direction:column; gap:10px; padding:14px 16px; background:#000; border:1px solid var(--line2); }
+  #slip.show { display:flex; }
+  #slip .row { display:flex; gap:12px; align-items:center; min-height:34px; }
+  #slip button, #slip label { position:relative; display:flex; align-items:center; justify-content:center; width:34px; height:34px; cursor:pointer; color:var(--dim); }
+  #slip i { display:block; border:1px solid var(--soft); }
+  #slip button:hover i { border-color:#fff; }
+  #slip .on i { background:var(--fg); border-color:var(--fg); }
+  #grounds i { width:22px; height:22px; border-radius:50%; border-color:var(--line2); }
+  #grounds .on i { outline:1px solid var(--fg); outline-offset:3px; background:var(--c); border-color:var(--line2); }
+  #grounds label input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+[hidden] { display:none!important }
+#toFiles { position:fixed;left:28px;bottom:19px;color:#ccc;display:flex;align-items:center;gap:7px;font-size:13px;height:33px }
+#toFiles:hover { color:#fff }
+#toFiles svg,#studio button svg {width:18px;height:18px}
+#studio {position:fixed;inset:0;overflow:auto;background:#0c0c0d;z-index:20;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#f3f3f3;color-scheme:dark;scrollbar-color:#444 transparent}
+#studio header {height:68px;border-bottom:1px solid #29292b;display:flex;align-items:center;justify-content:space-between;padding:0 3.5vw}
+#studio .sig {font-size:17px;font-weight:600;letter-spacing:-.45px;display:flex;gap:11px;align-items:center}
+#studio .sig svg {width:26px;height:26px;stroke:none;fill:currentColor}
+#studio main,#fileMessage {width:min(1120px,85vw);margin:auto}
+#studio main {padding:clamp(40px,8vh,96px) 0 50px}
+#studio h1 {margin:0;font-size:clamp(36px,3.8vw,56px);letter-spacing:-.055em;font-weight:500;line-height:1.1}
+#studio h2 {font-size:16px;line-height:1.4;letter-spacing:-.02em;margin:44px 0 17px;font-weight:500;color:#d9d9d9}
+#studio .fileRow,#studio .buttons,#studio .workMeta {display:flex;align-items:center;justify-content:space-between;gap:12px}
+#studio button {display:flex;gap:9px;justify-content:center;align-items:center;padding:0 17px;height:40px;font-size:14px;font-weight:500;line-height:1;border:1px solid #49494b;border-radius:5px}
+#studio button:hover {background:#222;border-color:#888}
+#studio button.primary {background:#f1f1f1;color:#111;border-color:#f1f1f1}
+#studio button.primary:hover {background:#fff;border-color:#fff}
+#studio button:disabled {opacity:.45;cursor:default}
+#studio #goBack {border-color:transparent;color:#ccc;padding:0 9px}
+#studio .works {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 22px}
+#studio .work {display:block;text-align:left;border:0;border-radius:0;height:auto;padding:0;background:none;min-width:0}
+#studio .work img {width:100%;aspect-ratio:1.23;object-fit:cover;background:#171717;outline:1px solid #ffffff18;outline-offset:-1px}
+#studio #saves img {object-fit:contain;aspect-ratio:1.8}
+#studio #examples img {object-fit:contain;aspect-ratio:1}
+@media (min-width:851px){
+  #studio #library {padding:clamp(30px,5vh,64px) 0 32px}
+  #studio #library h2 {margin:clamp(21px,3.7vh,44px) 0 14px}
+  #studio #examples {grid-template-columns:1fr 1fr 1fr .66666667fr 1fr;align-items:start;gap:clamp(12px,1.45vw,22px)}
+  #studio #examples button:nth-child(4) img {aspect-ratio:2/3}
+}
+#studio .work:hover img,#studio .work:focus-visible img {outline-color:#ededed}
+#studio .workMeta {margin-top:15px;line-height:1.4;gap:10px}
+#studio .workMeta b {font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#studio .workMeta small,#studio #sheetLabel {font:12px Consolas,monospace;color:#a2a2a5;white-space:nowrap}
+#studio .setupGrid {margin-top:36px;display:grid;grid-template-columns:1fr minmax(335px,36%);gap:clamp(40px,7vw,108px)}
+#studio #paperPreview {position:relative;display:grid;place-items:center;min-width:0;background-color:#141415;background-image:radial-gradient(#303031 .7px,transparent .9px);background-size:14px 14px}
+#sheet {outline:1px solid #777}
+#sheetLabel {position:absolute;bottom:15px}
+#studio form,#studio fieldset {border:0;padding:0;margin:0;min-width:0}
+#studio form label,#studio legend {display:block;font-size:13px;color:#c7c7c7;margin:0 0 8px;padding:0}
+#studio fieldset,#studio .dimensions {margin-top:21px}
+#studio .dimensions {display:flex;gap:16px}
+#studio .dimensions label {flex:1;margin:0}
+#studio .dimensions span {float:right;color:#888}
+#studio input:not([type=color]) {display:block;background:#19191b;color:#fff;border:1px solid #414143;border-radius:4px;padding:9px 12px;width:100%;font:14px "Segoe UI",sans-serif;user-select:text;margin-top:7px}
+#studio input:focus {outline:1px solid #ccc}
+#formats,#grains,#groundsNew {display:flex;align-items:center;gap:6px}
+#studio fieldset button {flex:1;height:38px;padding:0 5px;font-size:13px;font-weight:400}
+#studio fieldset button[aria-pressed=true] {background:#2d2d2f;border-color:#eee}
+#studio #formats i {border:1px solid;width:12px;height:12px}
+#studio #formats [data-format=wide] i {width:15px;height:10px}
+#studio #formats [data-format=tall] i {width:10px;height:15px}
+#studio #groundsNew {gap:12px}
+#studio #groundsNew button,#studio #groundsNew label {height:30px;width:30px;flex:none;position:relative;border-radius:50%;border:1px solid #666;margin:0;cursor:pointer;display:grid;place-items:center;font-size:21px;line-height:1}
+#studio #groundsNew [aria-pressed=true] {outline:1px solid white;outline-offset:3px}
+#studio #groundsNew input {opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#studio #create {width:100%}
+#formIssue {min-height:30px;color:#ffd5cb;font-size:13px;padding:5px 0}
+#fileMessage {color:#cfcfcf;padding-bottom:24px}
+#studioToast {position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#242424;border:1px solid #555;color:white;z-index:30;padding:10px 20px;line-height:1.5;border-radius:4px;font-size:13px;pointer-events:none}
+@media (max-height:760px) {#studio header {height:55px}#studio main {padding:30px 0}#studio .setupGrid {margin-top:22px}#studio fieldset,#studio .dimensions {margin-top:14px}}
+@media (max-width:850px) {#studio main {width:92vw}#bench {grid-template-columns:118px minmax(0,1fr) 160px}#studio .works {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:690px) {#studio .setupGrid {grid-template-columns:1fr;gap:22px}#paperPreview {height:215px}#studio .fileRow {align-items:start;flex-direction:column}#studio .works {grid-template-columns:1fr}}

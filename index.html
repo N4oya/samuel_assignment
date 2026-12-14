@@ -17,6 +17,10 @@
     a.source { padding: 10px 12px 18px; font-size: 14px; }
     strong { display: block; font-size: 22px; }
     span { color: #606862; }
+    .downloads { display: flex; flex-wrap: wrap; gap: 0 24px; padding: 0 12px 10px; border-bottom: 1px solid #d6dcd6; }
+    .downloads a { padding: 13px 0; border: 0; color: #28583d; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
+    .downloads a:hover { background: none; color: #101d14; }
+    .open-studio { border-bottom: 0; padding-bottom: 0; }
   </style>
 </head>
 <body>
@@ -31,7 +35,13 @@
         <li><a href="./week4_samuel.html"><strong>Week 4</strong><span>Ball Cart</span></a><a class="source" href="./week4_samuel.blend" download="week4_samuel.blend">Blender file (.blend)</a></li>
         <li><a href="./week5_samuel.html"><strong>Week 5</strong><span>Pool Break</span></a><a class="source" href="./week5_samuel.blend" download="week5_samuel.blend">Blender file (.blend)</a></li>
         <li><a href="./week6_samuel.html"><strong>Week 6</strong><span>worst volume slider</span></a></li>
-        <li><a href="./final/"><strong>Final</strong><span>Sand &amp; Glue — work in progress</span></a><a class="source" href="./final/SandAndGlue-windows.zip" download="SandAndGlue-windows.zip">Windows application (.zip)</a></li>
+        <li>
+          <a class="open-studio" href="./final/"><strong>Final</strong><span>Sand &amp; Glue · Open in browser</span></a>
+          <div class="downloads">
+            <a href="./final/SandAndGlue-windows.zip" download>Windows (.zip)</a>
+            <a href="./final/SandAndGlue-macOS.zip" download>macOS (.zip)</a>
+          </div>
+        </li>
       </ul>
     </nav>
   </main>
